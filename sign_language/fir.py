@@ -4,17 +4,50 @@ sign-language questionnaire.
 from __future__ import annotations
 
 FIR_STEPS = [
-    "Step 1: Your Name? (Spell it)",
-    "Step 2: What Happened? (Theft, Attack, Kidnap)",
-    "Step 3: When did it happen? (HH:MM)",
-    "Step 4: Where did it happen? (Location)",
-    "Step 5: Any vehicles involved? (Car, Bike, Truck)",
-    "Step 6: Describe the actions (Push, Pull, Drink, Drive)",
-    "Step 7: Stolen items or injuries?",
-    "Step 8: Describe the accused.",
-    "Step 9: Any evidence or witnesses?",
-    "Step 10: Any other information?",
+    "Step 1: Your Name? (Spell it)", 
+    "Step 2: What Happened? (Theft, Attack, Kidnap)", 
+    "Step 3: When did it happen? (HH:MM) (24 hour format)",   
+    "Step 4: Where did it happen? (Location)", 
+    "Step 5: Any vehicles involved? (Car, Bike, Truck)", 
+    "Step 6: Stolen items or injuries?",      
+    "Step 7: Describe the accused.",         
+    "Step 8: Any evidence or witnesses?",    
+    "Step 9: Any other information?",   
 ]
+
+# THEFT:
+# 1. name (Jon)
+# 2. THEFT
+# 3. 3 00 (am/pm mat karna apna system automatically samjayega , ":" bhi automatically ajeyega bichme)
+# 4. HOUSE
+# 5. NO
+# 6. BIKE
+# 7. FEMALE
+# 8. NO
+# 9. NO
+
+# drink drive accident
+# 1. Ron
+# 2. Accident
+# 3. 00 00  
+# 4. Car
+# 5. NO
+# 6.  Male
+# 7. Female
+# 8. No
+# 9. MH 47 420 (yeah number plate hain)
+
+# Kidnap incident
+# 1.  Mark
+# 2. son/kid Kidnap
+# 3. 12 00
+# 4. School
+# 6. Car
+# 7.  No
+# 8.  blank
+# 9. no
+
+
 
 _TIME_STEP_INDEX = 2
 

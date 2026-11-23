@@ -13,6 +13,16 @@ ENV/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Datasets and Large Archives
 dynamic_dataset/
 dynamic_dataset.zip
+dyna_2/
+dyna_2.zip
+*.zip
+*.tar.gz
+*.7z
 
+# Obsolete / Temporary artifacts
+gesture_model.pkl
+*.log
