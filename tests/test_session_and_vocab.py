@@ -64,8 +64,9 @@ def test_session_isolated_per_instance():
 
 def test_vocabulary_preserves_digits_and_flags_unsupported():
     tokens_set = frozenset(load_signable_tokens())
-    sanitized, unsupported = sanitize_gloss_tokens(["YOU", "10", "ACCIDENT", "GO"], tokens_set)
+    sanitized, unsupported = sanitize_gloss_tokens(["YOU", "10", "ACCIDENT", "AMBULANCE", "GO"], tokens_set)
     assert "YOU" in sanitized
+    assert "ACCIDENT" in sanitized
     assert "1" in sanitized and "0" in sanitized
-    assert "ACCIDENT" in unsupported
+    assert "AMBULANCE" in unsupported
     assert "GO" in sanitized
