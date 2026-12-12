@@ -11,11 +11,3 @@ class PredictRequest(BaseModel):
 class PredictResponse(BaseModel):
     prediction: str
     confidence: float
-
-
-class ReportRequest(BaseModel):
-    compiled_inputs: str
-
-
-class ReportResponse(BaseModel):
-    generated_sentence: str
