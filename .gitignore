@@ -29,6 +29,7 @@ web/dist/
 web/public/mediapipe/
 web/playwright-report/
 web/test-results/
+web/tsconfig.tsbuildinfo
 
 # Obsolete / Temporary artifacts
 gesture_model.pkl
