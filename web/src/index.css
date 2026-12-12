@@ -1,0 +1,49 @@
+@import "tailwindcss";
+@import "@fontsource/atkinson-hyperlegible-next/400.css";
+@import "@fontsource/atkinson-hyperlegible-next/600.css";
+@import "@fontsource/atkinson-hyperlegible-next/700.css";
+@import "@fontsource/noto-sans-devanagari/400.css";
+@import "@fontsource/noto-sans-devanagari/600.css";
+@import "@fontsource/noto-sans-devanagari/700.css";
+
+@theme {
+  --color-ink: #15202B;
+  --color-paper: #FFFFFF;
+  --color-desk: #E9EDF2;
+  --color-signer: #1F4E9C;
+  --color-speaker: #7A4A00;
+  --color-confirm: #17663A;
+  --color-alert: #A1330F;
+
+  --font-sans: "Atkinson Hyperlegible Next", "Noto Sans Devanagari", system-ui, sans-serif;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    font-size: 18px;
+    color: var(--color-ink);
+    background-color: var(--color-desk);
+  }
+
+  button,
+  [role="button"] {
+    min-height: 56px;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-signer);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}

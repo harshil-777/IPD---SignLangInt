@@ -23,6 +23,12 @@ dyna_2.zip
 *.tar.gz
 *.7z
 
+# Web frontend build & dependencies
+web/node_modules/
+web/dist/
+web/playwright-report/
+web/test-results/
+
 # Obsolete / Temporary artifacts
 gesture_model.pkl
 *.log
