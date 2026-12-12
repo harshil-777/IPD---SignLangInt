@@ -60,6 +60,7 @@ class GroqTranscribeService:
     def __init__(self, api_key: str | None = None, timeout: float = TRANSCRIBE_TIMEOUT_S):
         self._api_key = (api_key if api_key is not None else os.environ.get("GROQ_API_KEY", "")).strip()
         self._timeout = timeout
+        self._cached_client = None
 
     def _client(self):
         if not self._api_key:
@@ -67,9 +68,11 @@ class GroqTranscribeService:
                 status_code=503,
                 detail="Speech transcription requires GROQ_API_KEY, which is not configured on the server.",
             )
-        from groq import Groq
+        if self._cached_client is None:
+            from groq import Groq
 
-        return Groq(api_key=self._api_key, timeout=self._timeout)
+            self._cached_client = Groq(api_key=self._api_key, timeout=self._timeout)
+        return self._cached_client
 
     def transcribe(
         self,

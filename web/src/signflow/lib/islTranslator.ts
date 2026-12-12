@@ -13,7 +13,7 @@ export type TranslationResult = {
 }
 
 const API_ENDPOINT = '/api/gloss'
-const API_TIMEOUT_MS = 8000
+const API_TIMEOUT_MS = 3800
 
 export class TranslationAbortedError extends Error {
   constructor() {

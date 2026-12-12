@@ -17,7 +17,7 @@ from sign_language.vocabulary import load_signable_tokens, sanitize_gloss_tokens
 from .schemas import GlossResponse
 
 DEFAULT_GLOSS_MODEL = "openai/gpt-oss-20b"
-GLOSS_TIMEOUT_S = 8.0
+GLOSS_TIMEOUT_S = 2.8
 MAX_GLOSS_CHARS = 1000
 
 
@@ -277,6 +277,14 @@ class GlossService:
         self._timeout = timeout
         self._supported_tokens = load_signable_tokens()
         self._supported_set = frozenset(self._supported_tokens)
+        self._client = None
+
+    def _get_client(self):
+        if self._client is None:
+            from groq import Groq
+
+            self._client = Groq(api_key=self._api_key, timeout=self._timeout, max_retries=0)
+        return self._client
 
     def convert(self, text: str, language: str = "en") -> GlossResponse:
         cleaned = (text or "").strip()
@@ -298,9 +306,10 @@ class GlossService:
             )
 
         try:
-            from groq import Groq
-
-            client = Groq(api_key=self._api_key, timeout=self._timeout)
+            client = self._get_client()
+            extra_kwargs = {"max_completion_tokens": 160}
+            if "gpt-oss" in self._model:
+                extra_kwargs["reasoning_effort"] = "low"
 
             # Typed non-English text is translated to English before glossing
             if lang and lang not in ("en", "english"):
@@ -311,6 +320,7 @@ class GlossService:
                         {"role": "user", "content": cleaned},
                     ],
                     temperature=0,
+                    **extra_kwargs,
                 )
                 translated = str(tr.choices[0].message.content or "").strip()
                 if translated:
@@ -323,6 +333,7 @@ class GlossService:
                     {"role": "user", "content": english_text},
                 ],
                 temperature=0,
+                **extra_kwargs,
             )
             raw = str(resp.choices[0].message.content or "").strip()
             # Strip optional markdown fences if model emits them
