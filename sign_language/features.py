@@ -2,10 +2,7 @@
 
 This is the single source of truth for turning raw MediaPipe hand
 landmarks into the normalized feature vector the model was trained on.
-Previously this logic was copy-pasted across the data collector, the
-augmentation script, and the live app; any change (e.g. a new joint
-angle) had to be made in three places and could silently drift out of
-sync. It now lives here once and every caller reuses it.
+Used by both the Python MediaPipe wrapper and the WebSocket browser path.
 """
 from __future__ import annotations
 
@@ -38,6 +35,20 @@ def extract_hand_features(landmark_coords: np.ndarray, config: FeatureConfig = F
         for a, b, c in config.joint_angle_groups
     ]
     return flattened + angles
+
+
+def extract_frame_features_from_coords(
+    right_coords: np.ndarray | None,
+    left_coords: np.ndarray | None,
+    config: FeatureConfig = FEATURES,
+) -> list[float]:
+    """Build a 146-dim per-frame feature vector from optional right and left
+    (21, 3) hand coordinate arrays, strictly zero-filling absent hands.
+    """
+    zero_hand = [0.0] * config.features_per_hand
+    right = extract_hand_features(np.asarray(right_coords, dtype=np.float32), config) if right_coords is not None else zero_hand
+    left = extract_hand_features(np.asarray(left_coords, dtype=np.float32), config) if left_coords is not None else zero_hand
+    return right + left
 
 
 def landmarks_to_coords(hand_landmarks) -> np.ndarray:

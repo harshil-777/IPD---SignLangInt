@@ -1,5 +1,5 @@
 """MediaPipe hand-landmark detection, wrapped for reuse across the data
-collector, the live app, and (indirectly) the augmentation pipeline.
+collector and the live developer app.
 """
 from __future__ import annotations
 
@@ -8,8 +8,8 @@ from pathlib import Path
 import mediapipe as mp
 import numpy as np
 
-from .config import FEATURES, PATHS
-from .features import extract_hand_features, landmarks_to_coords
+from .config import PATHS
+from .features import extract_frame_features_from_coords, landmarks_to_coords
 
 
 class HandLandmarkerService:
@@ -38,19 +38,16 @@ class HandLandmarkerService:
         right hand features followed by left hand features, zero-filled
         for any hand that wasn't detected.
         """
-        features_per_hand = FEATURES.features_per_hand
-        right = [0.0] * features_per_hand
-        left = [0.0] * features_per_hand
+        right_coords: np.ndarray | None = None
+        left_coords: np.ndarray | None = None
 
         if detection_result.hand_landmarks and detection_result.handedness:
             for idx, hand_landmarks in enumerate(detection_result.hand_landmarks):
                 handedness = detection_result.handedness[idx][0].category_name
                 coords = landmarks_to_coords(hand_landmarks)
-                hand_features = extract_hand_features(coords)
-
                 if handedness == "Right":
-                    right = hand_features
+                    right_coords = coords
                 elif handedness == "Left":
-                    left = hand_features
+                    left_coords = coords
 
-        return right + left
+        return extract_frame_features_from_coords(right_coords, left_coords)

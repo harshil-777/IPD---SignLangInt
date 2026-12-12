@@ -1,20 +1,16 @@
-"""Live webcam interpreter: captures video, extracts gesture features,
-gets predictions from the backend, and stabilizes them into a sentence.
+"""Live webcam interpreter: captures video, delegates frame processing and
+sentence state to RecognitionSession, and renders the OpenCV HUD.
 """
 from __future__ import annotations
-
-from collections import deque
 
 import cv2
 import numpy as np
 
 from sign_language.camera import open_camera
-from sign_language.config import INFERENCE, PATHS, SEQUENCE
+from sign_language.config import PATHS
 from sign_language.landmarker import HandLandmarkerService
 from sign_language.prediction_client import HttpPredictionClient, PredictionClient
-from sign_language.sentence import SentenceBuilder
-from sign_language.smoothing import FeatureSmoother
-from sign_language.stabilizer import PredictionStabilizer
+from sign_language.session import RecognitionSession
 
 from . import hud
 
@@ -27,14 +23,7 @@ class LiveInterpreterApp:
     def __init__(self, prediction_client: PredictionClient | None = None):
         self._landmarker = HandLandmarkerService(PATHS.hand_landmarker_task)
         self._client = prediction_client or HttpPredictionClient()
-        self._stabilizer = PredictionStabilizer(INFERENCE.confidence_threshold, INFERENCE.stable_window)
-        self._smoother = FeatureSmoother(INFERENCE.smoothing_alpha)
-        self._sentence = SentenceBuilder()
-
-        self._frame_history: deque[list[float]] = deque(maxlen=SEQUENCE.seq_len)
-        self._no_hand_counter = 0
-        self._frame_counter = 0
-        self._current_prediction = ""
+        self._session = RecognitionSession()
 
     def run(self) -> None:
         cap = open_camera(0)
@@ -56,8 +45,8 @@ class LiveInterpreterApp:
 
                     hud.draw_hud(
                         frame,
-                        self._current_prediction,
-                        self._sentence.text(last_n=6),
+                        self._session.current_prediction,
+                        self._session.sentence_text(last_n=6),
                     )
                     cv2.imshow("Sign Language Interpreter", frame)
 
@@ -68,53 +57,28 @@ class LiveInterpreterApp:
             cv2.destroyAllWindows()
 
     def _process_frame(self, frame: np.ndarray) -> None:
-        self._current_prediction = ""
         rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
         result = self._landmarker.detect(rgb)
 
         if result.hand_landmarks:
-            self._no_hand_counter = 0
             hud.draw_hand_landmarks(frame, result)
-
-            features = np.array(self._landmarker.extract_frame_features(result), dtype=np.float32)
-            features = self._smoother.smooth(features)
-            self._frame_history.append(features.tolist())
-
-            self._frame_counter += 1
-            sequence_ready = len(self._frame_history) == SEQUENCE.seq_len
-            if sequence_ready and self._frame_counter % INFERENCE.predict_every_n_frames == 0:
-                self._client.request_prediction_async(list(self._frame_history))
+            features = self._landmarker.extract_frame_features(result)
+            ready_seq, _ = self._session.ingest_features(features)
+            if ready_seq is not None:
+                self._client.request_prediction_async(ready_seq)
 
             prediction, confidence, is_new = self._client.consume_prediction()
             if is_new:
-                self._current_prediction = self._stabilizer.update(prediction, confidence)
+                self._session.record_prediction(prediction, confidence)
         else:
-            self._no_hand_counter += 1
-            last_features = self._smoother.last
-            if last_features is not None and self._no_hand_counter <= SEQUENCE.no_hand_reset_limit:
-                self._frame_history.append(last_features.tolist())
-            elif self._no_hand_counter > SEQUENCE.no_hand_reset_limit:
-                self._reset_tracking_state()
-
-        self._sentence.add(self._current_prediction)
-
-    def _reset_tracking_state(self) -> None:
-        self._stabilizer.reset()
-        self._frame_history.clear()
-        self._smoother.reset()
-        self._sentence.reset_repeat_guard()
+            self._session.ingest_features(None)
 
     def _handle_key(self, key: int) -> bool:
         """Returns True if the app should exit."""
         if key == ord("c"):
-            self._sentence.clear()
-            self._stabilizer.reset()
-            self._frame_history.clear()
-            self._smoother.reset()
+            self._session.clear()
         elif key in (KEY_BACKSPACE, KEY_DELETE, ord("d")):
-            self._sentence.delete_last()
-            self._stabilizer.reset()
-            self._current_prediction = ""
+            self._session.delete_last()
         elif key == KEY_ESC:
             return True
 
