@@ -33,6 +33,8 @@ export interface ConversationScreenProps {
   unsupportedWords?: string[]
   activeTokenIndex?: number
   activeLetter?: string
+  activeDigit?: string
+  unreviewedTokens?: ReadonlySet<string>
   glossMode?: 'online' | 'offline'
   speakerDraft: string
   signerSentence: string
@@ -45,12 +47,14 @@ export interface ConversationScreenProps {
   onToggleTurn: () => void
   onTogglePause: () => void
   onOpenHistory: () => void
+  onOpenReview?: () => void
   onOpenHelp: () => void
   onSpeakerDraftChange: (value: string) => void
   onSpeakerSubmit: (text: string) => void
   onHoldSpeakStart: () => void
   onHoldSpeakEnd: () => void
   isRecordingSpeech?: boolean
+  isTranscribingSpeech?: boolean
   onReplayAvatar: () => void
   onToggleSlower: () => void
   isSlowSpeed?: boolean
@@ -72,6 +76,8 @@ export function ConversationScreen({
   unsupportedWords = [],
   activeTokenIndex = -1,
   activeLetter,
+  activeDigit,
+  unreviewedTokens,
   glossMode = 'online',
   speakerDraft,
   signerSentence,
@@ -84,12 +90,14 @@ export function ConversationScreen({
   onToggleTurn,
   onTogglePause,
   onOpenHistory,
+  onOpenReview,
   onOpenHelp,
   onSpeakerDraftChange,
   onSpeakerSubmit,
   onHoldSpeakStart,
   onHoldSpeakEnd,
   isRecordingSpeech = false,
+  isTranscribingSpeech = false,
   onReplayAvatar,
   onToggleSlower,
   isSlowSpeed = false,
@@ -149,6 +157,15 @@ export function ConversationScreen({
               <History className="h-5 w-5" aria-hidden="true" />
               <span>History</span>
             </button>
+            {onOpenReview && (
+              <button
+                type="button"
+                onClick={onOpenReview}
+                className="min-h-14 inline-flex items-center gap-2 rounded-lg border-2 border-ink/25 bg-paper px-4 font-semibold text-ink hover:bg-desk"
+              >
+                <span>Sign review</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={onTogglePause}
@@ -214,13 +231,21 @@ export function ConversationScreen({
 
             {/* 3D Avatar viewport: plain high-contrast backdrop, hands never cropped */}
             <div
-              className={`relative w-full overflow-hidden rounded-lg border-2 border-ink/20 bg-paper ${
+              className={`relative w-full overflow-hidden rounded-lg border-2 border-ink/20 bg-desk ${
                 speakerActive
                   ? 'h-[240px] sm:h-[260px] xl:h-[340px]'
                   : 'h-[140px] sm:h-[170px] xl:h-[210px]'
               }`}
             >
               {avatarStage}
+              {activeDigit && (
+                <div
+                  aria-label={`Number ${activeDigit}`}
+                  className="pointer-events-none absolute right-3 top-3 rounded-lg border-2 border-speaker bg-paper px-4 py-1 font-bold text-[44px] leading-none text-speaker"
+                >
+                  {activeDigit}
+                </div>
+              )}
             </div>
 
             {/* Plain text for the signer (26px minimum per spec) */}
@@ -245,6 +270,7 @@ export function ConversationScreen({
                 <div className="flex flex-wrap items-center gap-2" aria-label="Sign gloss tokens">
                   {glossTokens.map((tok, idx) => {
                     const isCurrent = idx === activeTokenIndex
+                    const isUnreviewed = unreviewedTokens?.has(tok)
                     return (
                       <span
                         key={`${tok}-${idx}`}
@@ -256,10 +282,16 @@ export function ConversationScreen({
                       >
                         [{tok}
                         {isCurrent && activeLetter ? ` · ${activeLetter}` : ''}]
+                        {isUnreviewed ? ' *' : ''}
                       </span>
                     )
                   })}
                 </div>
+              )}
+              {unreviewedTokens && glossTokens.some((t) => unreviewedTokens.has(t)) && (
+                <p className="text-[16px] text-ink/75">
+                  * Unreviewed sign (needs Deaf reviewer check)
+                </p>
               )}
 
               {/* Explicitly show any unsupported / fingerspelled words */}
@@ -492,7 +524,13 @@ export function ConversationScreen({
                 }`}
               >
                 <Mic className="h-5 w-5" aria-hidden="true" />
-                <span>{isRecordingSpeech ? 'Listening... release to stop' : 'Hold to speak'}</span>
+                <span>
+                  {isRecordingSpeech
+                    ? 'Listening... release to stop'
+                    : isTranscribingSpeech
+                      ? 'Transcribing...'
+                      : 'Hold to speak'}
+                </span>
               </button>
 
               <label htmlFor="speaker-message-input" className="sr-only">

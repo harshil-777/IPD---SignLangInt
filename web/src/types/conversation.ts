@@ -1,4 +1,4 @@
-export type AppScreen = 'start' | 'setup' | 'conversation' | 'history'
+export type AppScreen = 'start' | 'setup' | 'conversation' | 'history' | 'review'
 
 export type ConversationTurn = 'speaker' | 'signer'
 
