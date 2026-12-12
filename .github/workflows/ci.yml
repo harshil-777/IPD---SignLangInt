@@ -28,3 +28,37 @@ jobs:
         env:
           GROQ_API_KEY: ""
         run: pytest -v
+
+  web-tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Typecheck and build web bundle
+        run: npm run build
+
+      - name: Run frontend unit tests and Sign-Flow pipeline tests
+        run: |
+          npm test
+          node --experimental-strip-types --test src/signflow/tests/islPipeline.test.mjs
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Run headless Playwright E2E tests (no camera, mic, or API key)
+        run: npm run test:e2e
