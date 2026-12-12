@@ -15,6 +15,12 @@ ENV/
 Thumbs.db
 
 # Datasets and Large Archives
+/INCLUDE_SET/
+/data/include/
+/data/merged_v5/
+/data/splits/
+/include_part_*.csv
+/include_part_*.7z.*
 dynamic_dataset/
 dynamic_dataset.zip
 dyna_2/

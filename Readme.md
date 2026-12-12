@@ -1,5 +1,7 @@
 # Sign Language Interpreter (SLI)
 
+For the two-PC dataset workflow, see the [INCLUDE handoff guide](INCLUDE_HANDOFF.md). Start with the video inventory before generating any synthetic training data.
+
 A real-time, two-way sign language interpreter for conversation between a hearing person and a Deaf or speech-impaired person using Indian Sign Language (ISL).
 
 ---

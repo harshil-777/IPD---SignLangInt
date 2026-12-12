@@ -8,10 +8,8 @@ import { HistoryScreen } from '@/screens/HistoryScreen'
 import { SetupCheckScreen } from '@/screens/SetupCheckScreen'
 import { SignReviewScreen } from '@/screens/SignReviewScreen'
 import { StartScreen } from '@/screens/StartScreen'
-import {
-  AvatarPlayer,
-  type SignProgress,
-} from '@/signflow/components/avatar/AvatarPlayer'
+import { AvatarPlayer } from '@/components/SigningAvatar'
+import type { SignProgress } from '@/signflow/components/avatar/AvatarPlayer'
 import {
   TranslationAbortedError,
   translateToGloss,
@@ -35,6 +33,15 @@ import type {
 
 export function App() {
   const [screen, setScreen] = useState<AppScreen>('start')
+  useEffect(() => {
+    const main = document.querySelector('main')
+    if (main) {
+      main.tabIndex = -1
+      main.focus({ preventScroll: true })
+    }
+    document.documentElement.scrollTop = 0
+  }, [screen])
+
   const [language, setLanguage] = useState<SupportedLanguage>('en')
   const [consent, setConsent] = useState<AppConsent>({
     microphone: true,
@@ -65,9 +72,9 @@ export function App() {
   // Conversation state
   const [turn, setTurn] = useState<ConversationTurn>('speaker')
   const [isPaused, setIsPaused] = useState(false)
-  const [speakerText, setSpeakerText] = useState('Where do you live?')
+  const [speakerText, setSpeakerText] = useState('')
   const [speakerOriginalText, setSpeakerOriginalText] = useState<string | undefined>(undefined)
-  const [glossTokens, setGlossTokens] = useState<string[]>(['YOU', 'LIVE', 'WHERE'])
+  const [glossTokens, setGlossTokens] = useState<string[]>([])
   const [unsupportedWords, setUnsupportedWords] = useState<string[]>([])
   const [glossMode, setGlossMode] = useState<'online' | 'offline'>('offline')
   const [speakerDraft, setSpeakerDraft] = useState('')
@@ -79,7 +86,7 @@ export function App() {
   const [lastFailedText, setLastFailedText] = useState<string | null>(null)
 
   // Avatar playback state
-  const [avatarPhrase, setAvatarPhrase] = useState('YOU LIVE WHERE')
+  const [avatarPhrase, setAvatarPhrase] = useState('')
   const [avatarRequestId, setAvatarRequestId] = useState(0)
   const [avatarReplayId, setAvatarReplayId] = useState(0)
   const [avatarProgress, setAvatarProgress] = useState<SignProgress | null>(null)
@@ -407,6 +414,7 @@ export function App() {
           glossMode={glossMode}
           speakerDraft={speakerDraft}
           signerSentence={signerSentence}
+          messages={history}
           signerTypedDraft={signerTypedDraft}
           latestDetectedSign={latestDetectedSign}
           uiState={uiState}
@@ -416,7 +424,7 @@ export function App() {
               phrase={avatarPhrase}
               requestId={avatarRequestId}
               replayId={avatarReplayId}
-              isPaused={isPaused}
+              isPaused={isPaused || turn !== 'speaker'}
               speed={isSlowSpeed ? 0.6 : 1.0}
               onStateChange={(st) => {
                 if (st === 'error') setUiState('disconnected')
@@ -462,15 +470,17 @@ export function App() {
           isSlowSpeed={isSlowSpeed}
           onSignerSignal={(phrase) => {
             appendHistory('signer', phrase, phrase, [])
-            setSignerSentence(phrase)
-            setTurn('signer')
+            if (turn === 'signer') {
+              setUiState('ready')
+              setStateDetail(undefined)
+              setTurn('speaker')
+            }
           }}
           onSignerTypedDraftChange={setSignerTypedDraft}
           onSignerTypedSubmit={() => {
             const text = signerTypedDraft.trim()
             if (!text) return
             appendHistory('signer', text, text, [])
-            setSignerSentence(text)
             setSignerTypedDraft('')
           }}
           onSignerSend={() => {

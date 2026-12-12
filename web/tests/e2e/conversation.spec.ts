@@ -117,7 +117,7 @@ test.describe('Two-way ISL conversation E2E (no real camera/mic/API key)', () =>
     // Select Hindi language on Start screen
     const hindiRadio = page.getByRole('radio', { name: /Hindi/i })
     await hindiRadio.click()
-    await expect(hindiRadio).toHaveAttribute('aria-checked', 'true')
+    await expect(hindiRadio).toBeChecked()
 
     // Go through Setup Check with fake Chromium camera stream
     await page.getByRole('button', { name: /Continue to setup check/i }).click()
@@ -134,7 +134,7 @@ test.describe('Two-way ISL conversation E2E (no real camera/mic/API key)', () =>
 
     // Start conversation
     await page.getByRole('button', { name: /Start conversation/i }).click()
-    await expect(page.getByText(/Speaker's turn \(active\)/i)).toBeVisible()
+    await expect(page.getByText(/Speaker's turn/i)).toBeVisible()
 
     // Speaker submits text -> gloss & avatar update
     await page.getByPlaceholder('Type a message...').fill('Where is the doctor?')
@@ -143,10 +143,18 @@ test.describe('Two-way ISL conversation E2E (no real camera/mic/API key)', () =>
     await expect(page.locator('[aria-label="Sign gloss tokens"]').getByText(/\[WHERE\]/)).toBeVisible()
     await expect(page.getByText('AI gloss')).toBeVisible()
 
+    const caption = page.getByRole('complementary', { name: 'Latest message' })
+    await expect(caption).toContainText('Where is the doctor?')
+
+    await page.getByRole('button', { name: 'Enlarge latest message' }).click()
+    await expect(page.getByRole('dialog')).toContainText('Where is the doctor?')
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+
     // Switch to Signer turn -> live camera + WS session sentence build + Delete last + Send
     mocks.resetActiveWs()
     await page.getByRole('button', { name: /Switch to signer/i }).click()
-    await expect(page.getByText(/Signer's turn \(active\)/i)).toBeVisible()
+    await expect(page.getByText(/Signer's turn/i)).toBeVisible()
     await expect(page.locator('canvas[aria-label="Mirrored camera view for sign detection"]')).toBeVisible()
 
     await expect.poll(() => {
@@ -175,7 +183,9 @@ test.describe('Two-way ISL conversation E2E (no real camera/mic/API key)', () =>
       sentence: 'HELLO PLEASE',
       words: ['HELLO', 'PLEASE'],
     })
-    await expect(page.getByText('HELLO PLEASE')).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Signer side' }).getByText('HELLO PLEASE')).toBeVisible()
+    await expect(caption).toContainText('Signer · draft')
+    await expect(caption).toContainText('HELLO PLEASE')
 
     await page.getByRole('button', { name: /Delete last/i }).click()
     await expect.poll(() => mocks.wsCommands.includes('delete_last')).toBe(true)
@@ -183,7 +193,10 @@ test.describe('Two-way ISL conversation E2E (no real camera/mic/API key)', () =>
 
     await page.getByRole('button', { name: /^Send$/i }).click()
     await expect.poll(() => mocks.wsCommands.includes('send')).toBe(true)
-    await expect(page.getByText(/Speaker's turn \(active\)/i)).toBeVisible()
+    await expect(page.getByText(/Speaker's turn/i)).toBeVisible()
+
+    await expect(caption).toContainText('Signer')
+    await expect(caption).toContainText('HELLO')
 
     // Verify History recorded both Speaker and Signer turns
     await page.getByRole('button', { name: /History/i }).click()

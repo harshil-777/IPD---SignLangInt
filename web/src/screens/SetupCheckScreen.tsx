@@ -36,13 +36,13 @@ export function SetupCheckScreen({
   }
 
   return (
-    <div className="min-h-screen bg-desk text-ink px-4 py-8 sm:px-6">
-      <main className="mx-auto flex max-w-5xl flex-col gap-6 rounded-xl border-2 border-ink/20 bg-paper p-6 sm:p-8">
-        <header className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-ink/10 pb-4">
+    <div className="min-h-screen bg-desk text-ink px-4 py-4 sm:px-6">
+      <main className="secondary-page mx-auto flex max-w-5xl flex-col gap-4 rounded-2xl border border-ink/15 bg-paper p-4 sm:p-6">
+        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-ink/10 pb-4">
           <div>
-            <h1 className="font-bold text-[26px] leading-tight">Setup check</h1>
+            <h1 className="font-semibold text-[28px] leading-tight">Setup check</h1>
             <p className="text-[18px] text-ink/80">
-              Test microphone and avatar playback, then check your camera framing. Camera steps can be skipped.
+              Check the microphone and avatar. The camera check is optional.
             </p>
           </div>
           <button
@@ -55,10 +55,10 @@ export function SetupCheckScreen({
           </button>
         </header>
 
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           {/* Speaker check: microphone + one practice avatar sentence */}
-          <section aria-label="Speaker setup check" className="flex flex-col gap-4 rounded-xl border-2 border-speaker p-5">
-            <h2 className="font-bold text-[20px] text-speaker">1. Speaker: microphone &amp; practice avatar</h2>
+          <section aria-label="Speaker setup check" className="flex flex-col gap-3 rounded-xl border border-ink/15 p-4">
+            <h2 className="font-semibold text-[20px] text-speaker">Speaker practice</h2>
 
             <div className="flex flex-wrap items-center gap-3">
               <button
@@ -82,7 +82,7 @@ export function SetupCheckScreen({
               )}
             </div>
 
-            <div className="h-[220px] overflow-hidden rounded-lg border-2 border-ink/20 bg-paper">
+            <div className="h-[220px] overflow-hidden rounded-lg border border-ink/15 bg-paper">
               {practiceAvatarStage}
             </div>
 
@@ -96,7 +96,7 @@ export function SetupCheckScreen({
                   setAvatarTested(true)
                   onPlayPracticeAvatar()
                 }}
-                className="min-h-14 inline-flex items-center gap-2 rounded-lg bg-speaker px-5 font-bold text-paper"
+                className="min-h-14 inline-flex items-center gap-2 rounded-lg bg-speaker px-5 font-semibold text-paper"
               >
                 <Play className="h-5 w-5" aria-hidden="true" />
                 <span>{avatarTested ? 'Play again' : 'Play practice sign'}</span>
@@ -105,8 +105,8 @@ export function SetupCheckScreen({
           </section>
 
           {/* Signer check: camera, hands in frame, lighting, one practice sign */}
-          <section aria-label="Signer setup check" className="flex flex-col gap-4 rounded-xl border-2 border-signer p-5">
-            <h2 className="font-bold text-[20px] text-signer">2. Signer: camera, lighting &amp; practice sign</h2>
+          <section aria-label="Signer setup check" className="flex flex-col gap-3 rounded-xl border border-ink/15 p-4">
+            <h2 className="font-semibold text-[20px] text-signer">Signer practice</h2>
 
             <ul className="list-disc pl-6 text-[18px] text-ink/85 space-y-1">
               <li>Keep good front lighting on your hands.</li>
@@ -114,7 +114,7 @@ export function SetupCheckScreen({
               <li>Try one sign (for example <strong>HELLO</strong> or <strong>A</strong>).</li>
             </ul>
 
-            <div className="h-[220px] overflow-hidden rounded-lg border-2 border-ink/20 bg-desk">
+            <div className="h-[220px] overflow-hidden rounded-lg border border-ink/15 bg-desk">
               {practiceCameraStage}
             </div>
 
@@ -135,11 +135,11 @@ export function SetupCheckScreen({
           </section>
         </div>
 
-        <footer className="flex flex-wrap items-center justify-end gap-3 border-t-2 border-ink/10 pt-4">
+        <footer className="flex flex-wrap items-center justify-end gap-3 border-t border-ink/10 pt-4">
           <button
             type="button"
             onClick={() => onFinishSetup(false)}
-            className="min-h-14 inline-flex items-center gap-2 rounded-lg bg-confirm px-6 font-bold text-paper"
+            className="min-h-14 inline-flex items-center gap-2 rounded-lg bg-confirm px-6 font-semibold text-paper"
           >
             <span>Start conversation</span>
             <ArrowRight className="h-5 w-5" aria-hidden="true" />

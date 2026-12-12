@@ -37,13 +37,16 @@ export function HelpDialog({ open, onClose }: { open: boolean; onClose: () => vo
 
         <div className="mt-4 space-y-4 text-[18px]">
           <p>
-            <strong>Turn-based conversation:</strong> The microphone and the camera sign recogniser never run at the same time. The active side grows larger and shows its turn banner.
+            <strong>Turn-based conversation:</strong> The microphone and the camera sign recogniser never run at the same time. Use the switch button above the live view to change turns.
           </p>
           <p>
             <strong>Speaker:</strong> Hold <em>Hold to speak</em> while talking, or type in the message box and press <em>Sign it</em>. Quick phrases send common replies immediately.
           </p>
           <p>
             <strong>Signer:</strong> Sign in front of the camera or type anytime. Use <em>Send</em> to deliver your sentence, <em>Delete last</em> to undo, or <em>I don&apos;t understand</em> / <em>Please type it</em> during the speaker&apos;s turn.
+          </p>
+          <p>
+            <strong>Messages</strong> shows the conversation in order. Select the expand button to read the latest message in large type. A draft is visible while signing and enters history only when sent.
           </p>
           <p className="rounded-lg border-2 border-alert/40 bg-desk p-3 font-semibold text-ink">
             Notice: Automated sign translation can make mistakes and does not replace a qualified human interpreter for medical, legal, or other serious matters.

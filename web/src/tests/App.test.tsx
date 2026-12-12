@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
-vi.mock('@/signflow/components/avatar/AvatarPlayer', () => ({
+vi.mock('@/components/SigningAvatar', () => ({
   AvatarPlayer: ({ phrase }: { phrase: string }) => (
     <div data-testid="mock-avatar-player">Avatar: {phrase}</div>
   ),
@@ -18,14 +18,16 @@ describe('Phase 2 & 3 UI & UX flows', () => {
     expect(screen.getByText(/Two-way Indian Sign Language conversation/i)).toBeInTheDocument()
     const hindiBtn = screen.getByRole('radio', { name: /Hindi/i })
     fireEvent.click(hindiBtn)
-    expect(hindiBtn).toHaveAttribute('aria-checked', 'true')
+    expect(hindiBtn).toBeChecked()
 
     fireEvent.click(screen.getByRole('button', { name: /Continue to setup check/i }))
     expect(screen.getByText(/Setup check/i)).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: /Skip camera steps/i }))
-    expect(screen.getByText(/Speaker's turn \(active\)/i)).toBeInTheDocument()
+    expect(screen.getByText(/Speaker's turn/i)).toBeInTheDocument()
 
+    expect(screen.getByRole('button', { name: /Replay/i })).toBeDisabled()
+    expect(screen.getByRole('main')).toHaveFocus()
     expect(screen.getByRole('button', { name: /I don't understand/i })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Please type it/i })).toBeInTheDocument()
 

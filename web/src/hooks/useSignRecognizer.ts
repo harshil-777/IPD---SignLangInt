@@ -118,7 +118,7 @@ export function useSignRecognizer({
     }
 
     let cancelled = false
-    let rafId = 0
+    let cancelFrame: (() => void) | undefined
     let reconnectTimer: number | null = null
     let stream: MediaStream | null = null
     let landmarker: HandLandmarker | null = null
@@ -327,9 +327,22 @@ export function useSignRecognizer({
       offscreen.height = 480
       offCtx = offscreen.getContext('2d')
 
+      // Run detection once per camera frame, even on high-refresh displays.
+      let frameId: number
+      const hasVideoFrames = typeof videoEl.requestVideoFrameCallback === 'function'
+      const scheduleFrame = () => {
+        frameId = hasVideoFrames
+          ? videoEl.requestVideoFrameCallback(step)
+          : window.requestAnimationFrame(step)
+      }
+      cancelFrame = () => {
+        if (hasVideoFrames) videoEl.cancelVideoFrameCallback(frameId)
+        else window.cancelAnimationFrame(frameId)
+      }
+
       const step = () => {
         if (cancelled) return
-        rafId = window.requestAnimationFrame(step)
+        scheduleFrame()
 
         if (!videoEl || videoEl.readyState < 2 || !offscreen || !offCtx || !landmarker) return
 
@@ -404,14 +417,14 @@ export function useSignRecognizer({
         }
       }
 
-      rafId = window.requestAnimationFrame(step)
+      scheduleFrame()
     }
 
     void startPipeline()
 
     return () => {
       cancelled = true
-      if (rafId) window.cancelAnimationFrame(rafId)
+      cancelFrame?.()
       if (reconnectTimer !== null) window.clearTimeout(reconnectTimer)
 
       const ws = wsRef.current

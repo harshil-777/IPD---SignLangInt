@@ -94,6 +94,7 @@ export function AvatarPlayer({
   onProgress,
   onModelNotice,
 }: AvatarPlayerProps) {
+  const redraw = useRef<(() => void) | null>(null)
   const mountRef = useRef<HTMLDivElement>(null)
   const runtimeRef = useRef<SignRuntime>({ animations: [], characters: [], pending: true })
   const readyRef = useRef(false)
@@ -128,6 +129,7 @@ export function AvatarPlayer({
 
   useEffect(() => {
     isPausedRef.current = isPaused
+    if (!isPaused) redraw.current?.()
     if (readyRef.current && runtimeRef.current.animations.length > 0) {
       onStateChangeRef.current(isPaused ? 'paused' : 'signing')
     }
@@ -159,6 +161,7 @@ export function AvatarPlayer({
       onlyPlayApprovedRef.current,
       approvedSignsRef.current,
     )
+    redraw.current?.()
     onStateChangeRef.current(runtimeRef.current.animations.length > 0 ? 'signing' : 'ready')
   }, [phrase, requestId, appendToQueue])
 
@@ -177,6 +180,7 @@ export function AvatarPlayer({
       onlyPlayApprovedRef.current,
       approvedSignsRef.current,
     )
+    redraw.current?.()
     onStateChangeRef.current(runtimeRef.current.animations.length > 0 ? 'signing' : 'ready')
   }, [replayId, phrase])
 
@@ -189,6 +193,7 @@ export function AvatarPlayer({
     if (readyRef.current && runtimeRef.current.avatar) {
       resetAvatar(runtimeRef.current, model)
     }
+    redraw.current?.()
     onStateChangeRef.current('ready')
     onProgressRef.current?.({
       currentSignIndex: -1,
@@ -206,6 +211,7 @@ export function AvatarPlayer({
     runtimeRef.current.animations = []
     lastReportedTokenIndexRef.current = -1
     resetAvatar(runtimeRef.current, model)
+    redraw.current?.()
     onStateChangeRef.current('ready')
     onProgressRef.current?.({
       currentSignIndex: -1,
@@ -254,9 +260,7 @@ export function AvatarPlayer({
       return
     }
 
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
-    renderer.shadowMap.enabled = true
-    renderer.shadowMap.type = THREE.PCFShadowMap
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5))
     renderer.outputColorSpace = THREE.SRGBColorSpace
     mount.appendChild(renderer.domElement)
 
@@ -266,23 +270,11 @@ export function AvatarPlayer({
 
     const keyLight = new THREE.DirectionalLight('#FFFFFF', 2.0)
     keyLight.position.set(2.5, 4.5, 3.5)
-    keyLight.castShadow = true
-    keyLight.shadow.mapSize.width = 1024
-    keyLight.shadow.mapSize.height = 1024
-    keyLight.shadow.bias = -0.0001
     scene.add(keyLight)
 
     const fillLight = new THREE.DirectionalLight('#FFFFFF', 1.1)
     fillLight.position.set(-2.5, 2.0, 2.5)
     scene.add(fillLight)
-
-    const shadowGeo = new THREE.PlaneGeometry(8, 8)
-    const shadowMat = new THREE.ShadowMaterial({ opacity: 0.12 })
-    const floor = new THREE.Mesh(shadowGeo, shadowMat)
-    floor.rotation.x = -Math.PI / 2
-    floor.position.y = -0.85
-    floor.receiveShadow = true
-    scene.add(floor)
 
     const resize = () => {
       const { width, height } = mount.getBoundingClientRect()
@@ -293,6 +285,7 @@ export function AvatarPlayer({
       camera.position.z = aspect < 1.25 ? Math.max(3.05, 3.65 / Math.max(aspect, 0.72)) : 3.05
       camera.updateProjectionMatrix()
       renderer.setSize(width, height, false)
+      redraw.current?.()
     }
     const resizeObserver = new ResizeObserver(resize)
     resizeObserver.observe(mount)
@@ -307,8 +300,6 @@ export function AvatarPlayer({
         if (disposed) return
         const avatar = gltf.scene
         avatar.traverse((child) => {
-          child.castShadow = true
-          child.receiveShadow = true
           child.frustumCulled = false
         })
         runtime.avatar = avatar
@@ -335,6 +326,7 @@ export function AvatarPlayer({
         captureRestQuaternions(avatar)
         resetAvatar(runtime, model)
         readyRef.current = true
+        redraw.current?.()
 
         const queuedRequest = pendingPhraseRef.current
         if (queuedRequest) {
@@ -366,8 +358,12 @@ export function AvatarPlayer({
     let nextFrameAt = 0
     let wasSigning = false
 
+    const scheduleFrame = () => {
+      if (!animationFrame) animationFrame = requestAnimationFrame(animate)
+    }
+
     const animate = (now: number) => {
-      animationFrame = requestAnimationFrame(animate)
+      animationFrame = 0
 
       // Elapsed time delta clamped to avoid huge jumps after tab switch
       const dtSeconds = Math.min(Math.max((now - lastFrameTime) / 1000, 0.001), 0.05)
@@ -451,13 +447,16 @@ export function AvatarPlayer({
       }
 
       renderer.render(scene, camera)
+      if (runtime.avatar && queue.length) scheduleFrame()
     }
 
-    animationFrame = requestAnimationFrame(animate)
+    redraw.current = scheduleFrame
+    scheduleFrame()
 
     return () => {
       disposed = true
       readyRef.current = false
+      redraw.current = null
       cancelAnimationFrame(animationFrame)
       resizeObserver.disconnect()
       renderer.dispose()
@@ -468,7 +467,7 @@ export function AvatarPlayer({
   return (
     <div
       ref={mountRef}
-      className="h-full w-full"
+      className="relative h-full w-full [&>canvas]:absolute [&>canvas]:inset-0 [&>canvas]:size-full"
       aria-label="Interactive 3D Indian Sign Language signing avatar"
       role="img"
     />

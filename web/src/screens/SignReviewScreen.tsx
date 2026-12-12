@@ -1,6 +1,6 @@
 import { ArrowLeft, CheckCircle2, Download, HelpCircle, Play, XCircle } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { AvatarPlayer } from '@/signflow/components/avatar/AvatarPlayer'
+import { AvatarPlayer } from '@/components/SigningAvatar'
 import {
   getAllReviewableSigns,
   type SignReviewEntry,
@@ -66,10 +66,10 @@ export function SignReviewScreen({
 
   return (
     <div className="min-h-screen bg-desk text-ink px-4 py-6 sm:px-6">
-      <main className="mx-auto flex max-w-6xl flex-col gap-5 rounded-xl border-2 border-ink/20 bg-paper p-6">
-        <header className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-ink/10 pb-4">
+      <main className="secondary-page mx-auto flex max-w-6xl flex-col gap-5 rounded-xl border border-ink/15 bg-paper p-6">
+        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-ink/10 pb-4">
           <div>
-            <h1 className="font-bold text-[26px] leading-tight">Sign review (Deaf reviewer tool)</h1>
+            <h1 className="font-semibold text-[26px] leading-tight">Sign review (Deaf reviewer tool)</h1>
             <p className="text-[18px] text-ink/80">
               Play each sign with its label and mark it correct, wrong, or unclear.
             </p>
@@ -125,15 +125,15 @@ export function SignReviewScreen({
           {/* Active sign player */}
           <section className="lg:col-span-6 flex flex-col gap-4 rounded-xl border-2 border-speaker p-4">
             <div className="flex items-center justify-between">
-              <h2 className="font-bold text-[24px]">
+              <h2 className="font-semibold text-[24px]">
                 Label: <span className="text-speaker">{selectedSign}</span>
               </h2>
-              <span className="rounded-md border-2 border-ink/20 bg-desk px-3 py-1 font-semibold text-[18px]">
+              <span className="rounded-md border border-ink/15 bg-desk px-3 py-1 font-semibold text-[18px]">
                 Status: {currentStatus}
               </span>
             </div>
 
-            <div className="relative h-[320px] w-full overflow-hidden rounded-lg border-2 border-ink/20 bg-desk">
+            <div className="relative h-[320px] w-full overflow-hidden rounded-lg border border-ink/15 bg-desk">
               <AvatarPlayer
                 phrase={selectedSign}
                 requestId={requestId}
@@ -146,7 +146,7 @@ export function SignReviewScreen({
               )}
             </div>
 
-            <div className="flex flex-wrap gap-2.5">
+            <div className="flex flex-wrap gap-2">
               <button
                 type="button"
                 onClick={() => playSign(selectedSign)}
@@ -158,7 +158,7 @@ export function SignReviewScreen({
               <button
                 type="button"
                 onClick={() => onUpdateReview(selectedSign, 'approved')}
-                className="min-h-14 inline-flex items-center gap-2 rounded-lg bg-confirm px-5 font-bold text-paper"
+                className="min-h-14 inline-flex items-center gap-2 rounded-lg bg-confirm px-5 font-semibold text-paper"
               >
                 <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
                 <span>Correct</span>
@@ -174,7 +174,7 @@ export function SignReviewScreen({
               <button
                 type="button"
                 onClick={() => onUpdateReview(selectedSign, 'wrong')}
-                className="min-h-14 inline-flex items-center gap-2 rounded-lg bg-alert px-5 font-bold text-paper"
+                className="min-h-14 inline-flex items-center gap-2 rounded-lg bg-alert px-5 font-semibold text-paper"
               >
                 <XCircle className="h-5 w-5" aria-hidden="true" />
                 <span>Wrong</span>
@@ -184,7 +184,7 @@ export function SignReviewScreen({
 
           {/* Sign picker grid */}
           <section className="lg:col-span-6 flex flex-col gap-3">
-            <h2 className="font-bold text-[20px]">Select a sign to review</h2>
+            <h2 className="font-semibold text-[20px]">Select a sign to review</h2>
             <div className="max-h-[460px] overflow-y-auto rounded-xl border-2 border-ink/15 bg-desk p-3">
               <div className="flex flex-wrap gap-2">
                 {visibleSigns.map((sign) => {

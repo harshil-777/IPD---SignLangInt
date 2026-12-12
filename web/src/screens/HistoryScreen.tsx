@@ -50,10 +50,10 @@ export function HistoryScreen({
 
   return (
     <div className="min-h-screen bg-desk text-ink px-4 py-8 sm:px-6">
-      <main className="mx-auto flex max-w-4xl flex-col gap-5 rounded-xl border-2 border-ink/20 bg-paper p-6 sm:p-8">
-        <header className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-ink/10 pb-4">
+      <main className="secondary-page mx-auto flex max-w-4xl flex-col gap-5 rounded-xl border border-ink/15 bg-paper p-6 sm:p-8">
+        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-ink/10 pb-4">
           <div>
-            <h1 className="font-bold text-[26px] leading-tight">Conversation history</h1>
+            <h1 className="font-semibold text-[26px] leading-tight">Conversation history</h1>
             <p className="text-[18px] text-ink/80">
               Kept in memory only unless you copy or save it.
             </p>
@@ -115,7 +115,7 @@ export function HistoryScreen({
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span
-                      className={`inline-flex items-center gap-2 font-bold text-[18px] ${
+                      className={`inline-flex items-center gap-2 font-semibold text-[18px] ${
                         isSpeaker ? 'text-speaker' : 'text-signer'
                       }`}
                     >

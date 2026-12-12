@@ -1,5 +1,8 @@
 import {
   Camera,
+  Maximize2,
+  X,
+  ArrowLeftRight,
   Check,
   Delete,
   Eraser,
@@ -7,6 +10,7 @@ import {
   HelpCircle,
   History,
   MessageSquareText,
+  MessagesSquare,
   Mic,
   Pause,
   Play,
@@ -16,11 +20,12 @@ import {
   UserRound,
   Volume2,
 } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { StatusMessage } from '@/components/StatusMessage'
 import {
   SPEAKER_QUICK_PHRASES,
   type ConversationTurn,
+  type HistoryEntry,
   type UiStateKind,
 } from '@/types/conversation'
 
@@ -38,6 +43,7 @@ export interface ConversationScreenProps {
   glossMode?: 'online' | 'offline'
   speakerDraft: string
   signerSentence: string
+  messages: HistoryEntry[]
   signerTypedDraft: string
   latestDetectedSign: string
   uiState: UiStateKind
@@ -81,6 +87,7 @@ export function ConversationScreen({
   glossMode = 'online',
   speakerDraft,
   signerSentence,
+  messages,
   signerTypedDraft,
   latestDetectedSign,
   uiState,
@@ -111,451 +118,227 @@ export function ConversationScreen({
 }: ConversationScreenProps) {
   const speakerActive = turn === 'speaker'
   const signerActive = turn === 'signer'
-  const [showSignerTyping, setShowSignerTyping] = useState(false)
+  const [reading, setReading] = useState(false)
+  const thread = useRef<HTMLDivElement>(null)
+  const reader = useRef<HTMLDialogElement>(null)
+  const draft = signerActive ? signerSentence : ''
+  const latest = messages.at(-1)
+  const busy = isRecordingSpeech || isTranscribingSpeech || uiState === 'loading'
+
+  useEffect(() => {
+    const list = thread.current
+    if (list) list.scrollTop = list.scrollHeight
+  }, [latest, draft])
+
+  useEffect(() => {
+    if (reading) reader.current?.showModal()
+  }, [reading])
 
   return (
-    <div className="min-h-screen flex flex-col bg-desk text-ink">
-      {/* Top navigation bar */}
-      <header className="border-b-2 border-ink/15 bg-paper px-4 py-2.5 sm:px-6">
-        <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-3">
-            <span className="inline-flex h-11 w-11 items-center justify-center rounded-lg bg-signer text-paper font-bold text-[18px]">
-              SLI
-            </span>
-            <div>
-              <h1 className="font-bold text-[20px] leading-tight">Sign language conversation</h1>
-              <p className="text-[18px] text-ink/80 leading-tight">
-                {speakerActive ? "Speaker's turn now" : "Signer's turn now"}
-                {isPaused ? ' — Paused' : ''}
-              </p>
-            </div>
-          </div>
-
-          <nav aria-label="Conversation controls" className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={onToggleTurn}
-              className="min-h-14 inline-flex items-center gap-2 rounded-lg border-2 border-ink bg-paper px-4 font-semibold text-ink hover:bg-desk"
-            >
-              {speakerActive ? (
-                <>
-                  <Hand className="h-5 w-5 text-signer" aria-hidden="true" />
-                  <span>Switch to signer</span>
-                </>
-              ) : (
-                <>
-                  <Volume2 className="h-5 w-5 text-speaker" aria-hidden="true" />
-                  <span>Switch to speaker</span>
-                </>
-              )}
-            </button>
-            <button
-              type="button"
-              onClick={onOpenHistory}
-              className="min-h-14 inline-flex items-center gap-2 rounded-lg border-2 border-ink/25 bg-paper px-4 font-semibold text-ink hover:bg-desk"
-            >
-              <History className="h-5 w-5" aria-hidden="true" />
-              <span>History</span>
-            </button>
-            {onOpenReview && (
-              <button
-                type="button"
-                onClick={onOpenReview}
-                className="min-h-14 inline-flex items-center gap-2 rounded-lg border-2 border-ink/25 bg-paper px-4 font-semibold text-ink hover:bg-desk"
-              >
-                <span>Sign review</span>
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={onTogglePause}
-              aria-pressed={isPaused}
-              className="min-h-14 inline-flex items-center gap-2 rounded-lg border-2 border-ink/25 bg-paper px-4 font-semibold text-ink hover:bg-desk"
-            >
-              {isPaused ? (
-                <>
-                  <Play className="h-5 w-5" aria-hidden="true" />
-                  <span>Resume</span>
-                </>
-              ) : (
-                <>
-                  <Pause className="h-5 w-5" aria-hidden="true" />
-                  <span>Pause</span>
-                </>
-              )}
-            </button>
-            <button
-              type="button"
-              onClick={onOpenHelp}
-              className="min-h-14 inline-flex items-center gap-2 rounded-lg border-2 border-ink/25 bg-paper px-4 font-semibold text-ink hover:bg-desk"
-            >
-              <HelpCircle className="h-5 w-5" aria-hidden="true" />
-              <span>Help</span>
-            </button>
-          </nav>
-        </div>
+    <div className="conversation">
+      <header>
+        <div className="wordmark"><MessagesSquare aria-hidden /> SLI</div>
+        <h1>Conversation</h1>
+        <a className="jump" href="#messages">Messages ({messages.length})</a>
+        <nav aria-label="Conversation controls">
+          <button onClick={onOpenHistory}><History /> History</button>
+          {onOpenReview && <button onClick={onOpenReview}>Sign review</button>}
+          <button onClick={onTogglePause} aria-pressed={isPaused} disabled={busy}>
+            {isPaused ? <><Play /> Resume</> : <><Pause /> Pause</>}
+          </button>
+          <button onClick={onOpenHelp}><HelpCircle /> Help</button>
+        </nav>
       </header>
-
-      {/* Main two-sided conversation grid */}
-      <main className="mx-auto flex w-full max-w-[1600px] flex-1 flex-col gap-3 p-3 sm:p-5">
+      <main>
         <StatusMessage state={uiState} detail={stateDetail} onRetry={onRetry} />
-
-        <div className="grid flex-1 grid-cols-1 gap-4 lg:grid-cols-12">
-          {/* SPEAKER SIDE (grows when speakerActive) */}
-          <section
-            aria-label="Speaker side"
-            className={`flex flex-col gap-3 rounded-xl bg-paper p-4 sm:p-5 ${
-              speakerActive
-                ? 'order-1 lg:col-span-8 border-4 border-speaker'
-                : 'order-2 lg:order-1 lg:col-span-4 border-2 border-ink/20'
-            }`}
-          >
-            {/* Turn banner with icon + text (never color alone) */}
-            <div
-              className={`flex flex-wrap items-center justify-between gap-2 rounded-lg px-4 py-2.5 ${
-                speakerActive ? 'bg-speaker text-paper' : 'bg-desk text-ink'
-              }`}
-            >
-              <div className="flex items-center gap-2.5">
-                <Volume2 className="h-6 w-6 shrink-0" aria-hidden="true" />
-                <span className="font-bold text-[18px]">
-                  {speakerActive ? "Speaker's turn (active)" : 'Speaker — waiting'}
-                </span>
-              </div>
-              {speakerActive && (
-                <span className="rounded bg-paper px-3 py-0.5 text-[16px] font-bold text-speaker">
-                  {glossMode === 'online' ? 'AI gloss' : 'Offline gloss'}
-                </span>
-              )}
+        <div className="workspace">
+          <section className="stage" id="live-view" tabIndex={-1} aria-label={speakerActive ? 'Speaker side' : 'Signer side'}>
+            <div className="turn-row">
+              <h2 className={speakerActive ? 'text-speaker' : 'text-signer'} aria-live="polite">
+                {speakerActive ? <Volume2 /> : <Hand />}
+                {speakerActive ? "Speaker's turn" : "Signer's turn"}
+              </h2>
+              <button className="primary" disabled={busy || isPaused} onClick={onToggleTurn}>
+                <ArrowLeftRight /> {speakerActive ? 'Switch to signer' : 'Switch to speaker'}
+              </button>
             </div>
-
-            {/* 3D Avatar viewport: plain high-contrast backdrop, hands never cropped */}
-            <div
-              className={`relative w-full overflow-hidden rounded-lg border-2 border-ink/20 bg-desk ${
-                speakerActive
-                  ? 'h-[240px] sm:h-[260px] xl:h-[340px]'
-                  : 'h-[140px] sm:h-[170px] xl:h-[210px]'
-              }`}
-            >
-              {avatarStage}
-              {activeDigit && (
-                <div
-                  aria-label={`Number ${activeDigit}`}
-                  className="pointer-events-none absolute right-3 top-3 rounded-lg border-2 border-speaker bg-paper px-4 py-1 font-bold text-[44px] leading-none text-speaker"
-                >
-                  {activeDigit}
+            <div className="stage-view">
+              <div hidden={!speakerActive} className="stage-media">{avatarStage}</div>
+              {signerActive && <div className="stage-media">{cameraStage}</div>}
+              {speakerActive && activeDigit && <strong className="digit">{activeDigit}</strong>}
+              {isPaused && <div className="pause-cover"><button onClick={onTogglePause}><Play /> Resume conversation</button></div>}
+            </div>
+            {speakerActive ? (
+              <>
+                <div className="playback">
+                  <h3>Signing avatar</h3>
+                  <button disabled={!speakerText || isPaused} onClick={onReplayAvatar}><RotateCcw /> Replay</button>
+                  <button onClick={onToggleSlower} aria-pressed={isSlowSpeed}><Turtle /> {isSlowSpeed ? 'Normal speed' : 'Slower'}</button>
                 </div>
-              )}
-            </div>
+                {speakerText && <div className="translation">
+                  <p className="spoken" lang="en">{speakerText}</p>
+                  {speakerOriginalText && speakerOriginalText !== speakerText && <p lang="hi">{speakerOriginalText}</p>}
+                  <span className="mode">{glossMode === 'online' ? 'AI gloss' : 'Offline gloss'}</span>
+                  {/* Gloss token strip */}
+                  {glossTokens.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-2" aria-label="Sign gloss tokens">
+                      {glossTokens.map((tok, idx) => {
+                        const isCurrent = idx === activeTokenIndex
+                        const isUnreviewed = unreviewedTokens?.has(tok)
+                        return (
+                          <span
+                            key={`${tok}-${idx}`}
+                            className={`rounded-md border-2 px-3 py-1 font-semibold text-[18px] ${
+                              isCurrent
+                                ? 'border-speaker bg-speaker text-paper'
+                                : 'border-ink/25 bg-desk text-ink'
+                            }`}
+                          >
+                            [{tok}
+                            {isCurrent && activeLetter ? ` · ${activeLetter}` : ''}]
+                            {isUnreviewed ? ' *' : ''}
+                          </span>
+                        )
+                      })}
+                    </div>
+                  )}
+                  {unreviewedTokens && glossTokens.some((t) => unreviewedTokens.has(t)) && (
+                    <p className="text-[16px] text-ink/75">
+                      * Awaiting review by a Deaf signer
+                    </p>
+                  )}
 
-            {/* Plain text for the signer (26px minimum per spec) */}
-            <div className="flex flex-col gap-2">
-              <div>
-                <p className="text-[18px] font-semibold text-ink/75">Message for signer</p>
-                <p
-                  className="mt-0.5 font-semibold text-[26px] leading-[1.3] text-ink"
-                  lang={speakerOriginalText ? 'hi' : 'en'}
-                >
-                  {speakerText || 'Waiting for speaker message...'}
-                </p>
-                {speakerOriginalText && speakerOriginalText !== speakerText && (
-                  <p className="mt-1 text-[20px] text-ink/80" lang="hi">
-                    Original: {speakerOriginalText}
-                  </p>
-                )}
-              </div>
+                  {/* Explicitly show any unsupported / fingerspelled words */}
+                  {unsupportedWords.length > 0 && (
+                    <p className="text-[18px] font-semibold text-speaker">
+                      Fingerspelled (no direct sign): {unsupportedWords.join(', ')}
+                    </p>
+                  )}
 
-              {/* Gloss token strip */}
-              {glossTokens.length > 0 && (
-                <div className="flex flex-wrap items-center gap-2" aria-label="Sign gloss tokens">
-                  {glossTokens.map((tok, idx) => {
-                    const isCurrent = idx === activeTokenIndex
-                    const isUnreviewed = unreviewedTokens?.has(tok)
-                    return (
-                      <span
-                        key={`${tok}-${idx}`}
-                        className={`rounded-md border-2 px-3 py-1 font-bold text-[18px] ${
-                          isCurrent
-                            ? 'border-speaker bg-speaker text-paper'
-                            : 'border-ink/25 bg-desk text-ink'
-                        }`}
-                      >
-                        [{tok}
-                        {isCurrent && activeLetter ? ` · ${activeLetter}` : ''}]
-                        {isUnreviewed ? ' *' : ''}
+                </div>}
+                <div className="speaker-dock">
+                  <div className="phrases" aria-label="Quick phrases for the speaker">
+                    {SPEAKER_QUICK_PHRASES.map(phrase => (
+                      <button key={phrase} disabled={busy || isPaused} onClick={() => onSpeakerSubmit(phrase)}>{phrase}</button>
+                    ))}
+                  </div>
+                  <form onSubmit={e => {
+                    e.preventDefault()
+                    if (speakerDraft.trim() && !isPaused && !busy) onSpeakerSubmit(speakerDraft)
+                  }}>
+                    <button
+                      type="button"
+                      disabled={isTranscribingSpeech || isPaused || uiState === 'loading'}
+                      onMouseDown={onHoldSpeakStart}
+                      onMouseUp={onHoldSpeakEnd}
+                      onMouseLeave={() => {
+                        if (isRecordingSpeech) onHoldSpeakEnd()
+                      }}
+                      onTouchStart={(e) => {
+                        e.preventDefault()
+                        onHoldSpeakStart()
+                      }}
+                      onTouchEnd={onHoldSpeakEnd}
+                      onTouchCancel={onHoldSpeakEnd}
+                      onKeyDown={(e) => {
+                        if ((e.key === ' ' || e.key === 'Enter') && !isRecordingSpeech) {
+                          e.preventDefault()
+                          onHoldSpeakStart()
+                        }
+                      }}
+                      onKeyUp={(e) => {
+                        if (e.key === ' ' || e.key === 'Enter') {
+                          e.preventDefault()
+                          onHoldSpeakEnd()
+                        }
+                      }}
+                      aria-pressed={isRecordingSpeech}
+                      className="hold"
+                    >
+                      <Mic className="h-5 w-5" aria-hidden="true" />
+                      <span>
+                        {isRecordingSpeech
+                          ? 'Listening... release to stop'
+                          : isTranscribingSpeech
+                            ? 'Transcribing...'
+                            : 'Hold to speak'}
                       </span>
-                    )
-                  })}
+                    </button>
+
+                    <label htmlFor="speaker-message-input" className="sr-only">
+                      Type a message for the signer
+                    </label>
+                    <input
+                      id="speaker-message-input"
+                      type="text"
+                      value={speakerDraft}
+                      onChange={(e) => onSpeakerDraftChange(e.target.value)}
+                      placeholder="Type a message..."
+                    />
+
+                    <button
+                      type="submit"
+                      className="primary" disabled={!speakerDraft.trim() || isPaused || busy}
+
+                    >
+                      <Hand className="h-5 w-5" aria-hidden="true" />
+                      <span>Sign it</span>
+                    </button>
+
+                  </form>
                 </div>
-              )}
-              {unreviewedTokens && glossTokens.some((t) => unreviewedTokens.has(t)) && (
-                <p className="text-[16px] text-ink/75">
-                  * Unreviewed sign (needs Deaf reviewer check)
-                </p>
-              )}
-
-              {/* Explicitly show any unsupported / fingerspelled words */}
-              {unsupportedWords.length > 0 && (
-                <p className="text-[18px] font-semibold text-speaker">
-                  Fingerspelled (no direct sign): {unsupportedWords.join(', ')}
-                </p>
-              )}
-            </div>
-
-            {/* Signer playback & clarification controls */}
-            <div className="mt-auto flex flex-wrap items-center gap-2.5 pt-1">
-              <button
-                type="button"
-                onClick={onReplayAvatar}
-                className="min-h-14 inline-flex items-center gap-2 rounded-lg border-2 border-ink bg-paper px-4 font-semibold text-ink hover:bg-desk"
-              >
-                <RotateCcw className="h-5 w-5" aria-hidden="true" />
-                <span>Replay</span>
-              </button>
-              <button
-                type="button"
-                onClick={onToggleSlower}
-                aria-pressed={isSlowSpeed}
-                className={`min-h-14 inline-flex items-center gap-2 rounded-lg border-2 px-4 font-semibold ${
-                  isSlowSpeed
-                    ? 'border-speaker bg-speaker text-paper'
-                    : 'border-ink bg-paper text-ink hover:bg-desk'
-                }`}
-              >
-                <Turtle className="h-5 w-5" aria-hidden="true" />
-                <span>{isSlowSpeed ? 'Normal speed' : 'Slower'}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => onSignerSignal("I don't understand")}
-                className="min-h-14 inline-flex items-center gap-2 rounded-lg border-2 border-signer bg-paper px-4 font-semibold text-signer hover:bg-desk"
-              >
-                <span>I don't understand</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => onSignerSignal('Please type it')}
-                className="min-h-14 inline-flex items-center gap-2 rounded-lg border-2 border-signer bg-paper px-4 font-semibold text-signer hover:bg-desk"
-              >
-                <MessageSquareText className="h-5 w-5" aria-hidden="true" />
-                <span>Please type it</span>
-              </button>
-            </div>
+              </>
+            ) : (
+              <div className="recognition">
+                <h3>{latestDetectedSign ? 'Sign: ' + latestDetectedSign : 'Check your signs before sending'}</h3>
+                <p className="spoken">{signerSentence || 'Sign in view of the camera or type a reply'}</p>
+                <div className="edit-signs">
+                  <button onClick={onSignerDeleteLast} disabled={!draft}><Delete /> Delete last</button>
+                  <button onClick={onSignerClear} disabled={!draft}><Eraser /> Clear</button>
+                  <button className="primary" onClick={onSignerSend} disabled={!draft}><Check /> Send</button>
+                </div>
+              </div>
+            )}
           </section>
-
-          {/* SIGNER SIDE (grows when signerActive) */}
-          <section
-            aria-label="Signer side"
-            className={`flex flex-col gap-3 rounded-xl bg-paper p-4 sm:p-5 ${
-              signerActive
-                ? 'order-1 lg:col-span-8 border-4 border-signer'
-                : 'order-2 lg:col-span-4 border-2 border-ink/20'
-            }`}
-          >
-            {/* Turn banner with icon + text (never color alone) */}
-            <div
-              className={`flex flex-wrap items-center justify-between gap-2 rounded-lg px-4 py-2.5 ${
-                signerActive ? 'bg-signer text-paper' : 'bg-desk text-ink'
-              }`}
-            >
-              <div className="flex items-center gap-2.5">
-                <Hand className="h-6 w-6 shrink-0" aria-hidden="true" />
-                <span className="font-bold text-[18px]">
-                  {signerActive ? "Signer's turn (active)" : 'Signer — waiting'}
-                </span>
-              </div>
-              {latestDetectedSign && (
-                <span className="rounded bg-paper px-3 py-0.5 font-bold text-[18px] text-signer">
-                  Sign: {latestDetectedSign}
-                </span>
-              )}
+          <aside id="messages" tabIndex={-1} aria-label="Latest message" className="messages">
+            <div className="message-heading">
+              <h2><MessageSquareText /> Messages</h2>
+              <a className="jump" href="#live-view">Live view</a>
+              <button disabled={!latest && !draft} onClick={() => setReading(true)} title="Enlarge latest message" aria-label="Enlarge latest message"><Maximize2 /></button>
             </div>
-
-            {/* Camera viewport */}
-            <div
-              className={`relative w-full overflow-hidden rounded-lg border-2 border-ink/20 bg-desk ${
-                signerActive
-                  ? 'h-[240px] sm:h-[260px] xl:h-[340px]'
-                  : 'h-[140px] sm:h-[170px] xl:h-[210px]'
-              }`}
-            >
-              {cameraStage}
-            </div>
-
-            {/* Signer sentence builder + actions */}
-            <div className="flex flex-1 flex-col gap-3">
-              <div>
-                <p className="text-[18px] font-semibold text-ink/75">Signer's sentence</p>
-                <p className="mt-0.5 min-h-9 font-semibold text-[26px] leading-[1.3] text-ink">
-                  {signerSentence || (signerActive ? 'Sign in front of the camera or type below...' : 'Waiting...')}
-                </p>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2.5">
-                <button
-                  type="button"
-                  onClick={onSignerSend}
-                  disabled={!signerSentence.trim()}
-                  className="min-h-14 inline-flex items-center justify-center gap-2 rounded-lg bg-confirm px-5 font-bold text-paper disabled:border-2 disabled:border-ink/25 disabled:bg-desk disabled:text-ink/60"
-                >
-                  <Check className="h-5 w-5" aria-hidden="true" />
-                  <span>Send</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={onSignerDeleteLast}
-                  disabled={!signerSentence.trim()}
-                  className="min-h-14 inline-flex items-center justify-center gap-2 rounded-lg border-2 border-ink bg-paper px-4 font-semibold text-ink hover:bg-desk disabled:border-ink/25 disabled:bg-desk disabled:text-ink/60"
-                >
-                  <Delete className="h-5 w-5" aria-hidden="true" />
-                  <span>Delete last</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={onSignerClear}
-                  disabled={!signerSentence.trim()}
-                  className="min-h-14 inline-flex items-center justify-center gap-2 rounded-lg border-2 border-ink/50 bg-paper px-4 font-semibold text-ink hover:bg-desk disabled:border-ink/25 disabled:bg-desk disabled:text-ink/60"
-                >
-                  <Eraser className="h-5 w-5" aria-hidden="true" />
-                  <span>Clear</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setShowSignerTyping((v) => !v)}
-                  aria-expanded={showSignerTyping}
-                  className="min-h-14 inline-flex items-center justify-center gap-2 rounded-lg border-2 border-signer bg-paper px-4 font-semibold text-signer hover:bg-desk"
-                >
-                  <MessageSquareText className="h-5 w-5" aria-hidden="true" />
-                  <span>Type reply</span>
-                </button>
-              </div>
-
-              {/* Signer can type at any time instead of signing */}
-              {(showSignerTyping || signerActive) && (
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault()
-                    onSignerTypedSubmit()
-                  }}
-                  className="flex flex-wrap items-center gap-2 pt-1"
-                >
-                  <label htmlFor="signer-type-input" className="sr-only">
-                    Type your reply instead of signing
-                  </label>
-                  <input
-                    id="signer-type-input"
-                    type="text"
-                    value={signerTypedDraft}
-                    onChange={(e) => onSignerTypedDraftChange(e.target.value)}
-                    placeholder="Signer can type a reply anytime..."
-                    className="min-h-14 flex-1 min-w-[180px] rounded-lg border-2 border-ink/40 bg-paper px-4 text-[18px] text-ink"
-                  />
-                  <button
-                    type="submit"
-                    disabled={!signerTypedDraft.trim()}
-                    className="min-h-14 inline-flex items-center gap-2 rounded-lg bg-signer px-5 font-semibold text-paper disabled:border-2 disabled:border-ink/25 disabled:bg-desk disabled:text-ink/60"
-                  >
-                    <Send className="h-5 w-5" aria-hidden="true" />
-                    <span>Send text</span>
-                  </button>
-                </form>
-              )}
-            </div>
-          </section>
-        </div>
-
-        {/* Speaker input dock + quick phrases */}
-        <footer className="rounded-xl border-2 border-ink/20 bg-paper p-3 sm:p-4">
-          <div className="flex flex-col gap-2.5">
-            {/* Quick phrases for the speaker */}
-            <div className="flex flex-wrap items-center gap-2" aria-label="Quick phrases for the speaker">
-              <span className="w-full sm:w-auto text-[18px] font-semibold text-speaker mr-1">
-                Quick phrases:
-              </span>
-              {SPEAKER_QUICK_PHRASES.map((phrase) => (
-                <button
-                  key={phrase}
-                  type="button"
-                  onClick={() => onSpeakerSubmit(phrase)}
-                  className="min-h-14 rounded-lg border-2 border-speaker/50 bg-desk px-3.5 font-semibold text-ink hover:border-speaker"
-                >
-                  {phrase}
-                </button>
+            <div className="thread" ref={thread} role="log" aria-label="Conversation messages" tabIndex={0}>
+              {!latest && !draft && <div className="empty-thread">
+                <img src="/conversation.webp" alt="" />
+                <h3>Start a conversation</h3>
+                <p>{speakerActive ? 'Choose a phrase, type a message or hold the mic to speak.' : 'Sign in front of the camera or type your reply below.'}</p>
+              </div>}
+              {messages.map(message => (
+                <article key={message.id} className={message.role}>
+                  <div>{message.role === 'speaker' ? 'Speaker' : 'Signer'} <time>{message.timestamp}</time></div>
+                  <p dir="auto">{message.originalText}</p>
+                </article>
               ))}
+              {draft && <article className="signer draft"><div>Signer · draft</div><p>{draft}</p></article>}
             </div>
-
-            {/* Hold to speak + text input + Sign it */}
-            <form
-              onSubmit={(e) => {
-                e.preventDefault()
-                if (speakerDraft.trim()) onSpeakerSubmit(speakerDraft)
-              }}
-              className="flex flex-col gap-2.5 sm:flex-row sm:items-center"
-            >
-              <button
-                type="button"
-                onMouseDown={onHoldSpeakStart}
-                onMouseUp={onHoldSpeakEnd}
-                onMouseLeave={() => {
-                  if (isRecordingSpeech) onHoldSpeakEnd()
-                }}
-                onTouchStart={(e) => {
-                  e.preventDefault()
-                  onHoldSpeakStart()
-                }}
-                onTouchEnd={onHoldSpeakEnd}
-                onKeyDown={(e) => {
-                  if ((e.key === ' ' || e.key === 'Enter') && !isRecordingSpeech) {
-                    e.preventDefault()
-                    onHoldSpeakStart()
-                  }
-                }}
-                onKeyUp={(e) => {
-                  if (e.key === ' ' || e.key === 'Enter') {
-                    e.preventDefault()
-                    onHoldSpeakEnd()
-                  }
-                }}
-                aria-pressed={isRecordingSpeech}
-                className={`min-h-14 shrink-0 inline-flex items-center justify-center gap-2 rounded-lg border-2 px-5 font-bold ${
-                  isRecordingSpeech
-                    ? 'border-alert bg-alert text-paper'
-                    : 'border-speaker bg-paper text-speaker hover:bg-desk'
-                }`}
-              >
-                <Mic className="h-5 w-5" aria-hidden="true" />
-                <span>
-                  {isRecordingSpeech
-                    ? 'Listening... release to stop'
-                    : isTranscribingSpeech
-                      ? 'Transcribing...'
-                      : 'Hold to speak'}
-                </span>
-              </button>
-
-              <label htmlFor="speaker-message-input" className="sr-only">
-                Type a message for the signer
-              </label>
-              <input
-                id="speaker-message-input"
-                type="text"
-                value={speakerDraft}
-                onChange={(e) => onSpeakerDraftChange(e.target.value)}
-                placeholder="Type a message..."
-                className="min-h-14 flex-1 rounded-lg border-2 border-ink/40 bg-paper px-4 text-[18px] text-ink"
-              />
-
-              <button
-                type="submit"
-                disabled={!speakerDraft.trim()}
-                className="min-h-14 shrink-0 inline-flex items-center justify-center gap-2 rounded-lg bg-speaker px-6 font-bold text-paper disabled:border-2 disabled:border-ink/25 disabled:bg-desk disabled:text-ink/60"
-              >
-                <UserRound className="h-5 w-5" aria-hidden="true" />
-                <span>Sign it</span>
-              </button>
-            </form>
-          </div>
-        </footer>
+            <div className="reply-dock">
+              <h3><Hand /> Signer reply</h3>
+              <div className="signals">
+                <button onClick={() => onSignerSignal("I don't understand")}>I don't understand</button>
+                <button onClick={() => onSignerSignal('Please type it')}>Please type it</button>
+              </div>
+              <form onSubmit={e => { e.preventDefault(); onSignerTypedSubmit() }}>
+                <input id="signer-type-input" aria-label="Type your reply instead of signing" value={signerTypedDraft}
+                  onChange={e => onSignerTypedDraftChange(e.target.value)} placeholder="Type a reply…" />
+                <button className="primary" disabled={!signerTypedDraft.trim()} aria-label="Send text" title="Send text"><Send /></button>
+              </form>
+            </div>
+          </aside>
+        </div>
+        {reading && <dialog ref={reader} className="reader" aria-label="Latest message in large type" onClose={() => setReading(false)}>
+          <button onClick={() => reader.current?.close()}><X /> Close</button>
+          <h2>{draft ? 'Signer · draft' : latest?.role === 'speaker' ? 'Speaker' : 'Signer'}</h2>
+          <p dir="auto" aria-live="polite">{draft || latest?.originalText}</p>
+        </dialog>}
       </main>
     </div>
   )
