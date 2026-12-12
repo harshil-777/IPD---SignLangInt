@@ -26,6 +26,7 @@ dyna_2.zip
 # Web frontend build & dependencies
 web/node_modules/
 web/dist/
+web/public/mediapipe/
 web/playwright-report/
 web/test-results/
 

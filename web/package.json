@@ -4,8 +4,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc -b && vite build",
+    "sync-mediapipe": "node scripts/sync-mediapipe.mjs",
+    "postinstall": "node scripts/sync-mediapipe.mjs",
+    "dev": "node scripts/sync-mediapipe.mjs && vite",
+    "build": "node scripts/sync-mediapipe.mjs && tsc -b && vite build",
     "preview": "vite preview",
     "test": "vitest run",
     "test:e2e": "playwright test"
