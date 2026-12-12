@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { CameraSignStage } from '@/components/CameraSignStage'
 import { HelpDialog } from '@/components/HelpDialog'
+import { useSignRecognizer } from '@/hooks/useSignRecognizer'
 import { useSpeechRecorder } from '@/hooks/useSpeechRecorder'
-import {
-  ConversationScreen,
-  FakeCameraStage,
-} from '@/screens/ConversationScreen'
+import { ConversationScreen } from '@/screens/ConversationScreen'
 import { HistoryScreen } from '@/screens/HistoryScreen'
 import { SetupCheckScreen } from '@/screens/SetupCheckScreen'
 import { SignReviewScreen } from '@/screens/SignReviewScreen'
@@ -87,9 +86,59 @@ export function App() {
   const [setupAvatarRequestId, setSetupAvatarRequestId] = useState(0)
 
   const [history, setHistory] = useState<HistoryEntry[]>([])
+  const [latestDetectedSign, setLatestDetectedSign] = useState('')
+  const [practiceSignDetected, setPracticeSignDetected] = useState('')
   const glossAbortRef = useRef<AbortController | null>(null)
+  const cameraVideoRef = useRef<HTMLVideoElement | null>(null)
+  const cameraCanvasRef = useRef<HTMLCanvasElement | null>(null)
+  const lastWsSentenceRef = useRef('')
 
   const { isRecording, isUploading, startRecording, stopAndTranscribe } = useSpeechRecorder()
+
+  const isConversationSignerActive =
+    screen === 'conversation' && turn === 'signer' && !isPaused
+  const cameraPipelineEnabled =
+    consent.camera && (screen === 'setup' || isConversationSignerActive)
+
+  const signRecognizer = useSignRecognizer({
+    enabled: cameraPipelineEnabled,
+    videoRef: cameraVideoRef,
+    canvasRef: cameraCanvasRef,
+    onStateMessage: (msg) => {
+      const detected =
+        msg.stabilized ||
+        (msg.confidence >= 0.5 && msg.prediction !== '...' ? msg.prediction : '')
+
+      if (screen === 'setup') {
+        if (detected) setPracticeSignDetected(detected)
+        return
+      }
+
+      setLatestDetectedSign(detected)
+      if (msg.sentence !== lastWsSentenceRef.current) {
+        lastWsSentenceRef.current = msg.sentence
+        setSignerSentence(msg.sentence)
+      }
+    },
+    onUiIssue: (issue, detail) => {
+      if (screen !== 'conversation' || !isConversationSignerActive) return
+      if (issue) {
+        setUiState(issue)
+        setStateDetail(detail)
+      } else {
+        setUiState((prev) =>
+          prev === 'no_hands' ||
+          prev === 'hands_cut_off' ||
+          prev === 'low_confidence' ||
+          prev === 'permission_denied' ||
+          prev === 'disconnected'
+            ? 'ready'
+            : prev,
+        )
+        setStateDetail(undefined)
+      }
+    },
+  })
 
   useEffect(() => {
     let cancelled = false
@@ -275,8 +324,19 @@ export function App() {
               onStateChange={() => {}}
             />
           }
-          practiceCameraStage={<FakeCameraStage active={consent.camera} />}
-          practiceSignDetected=""
+          practiceCameraStage={
+            <CameraSignStage
+              active={consent.camera}
+              consentCamera={consent.camera}
+              videoRef={cameraVideoRef}
+              canvasRef={cameraCanvasRef}
+              cameraStatus={signRecognizer.cameraStatus}
+              wsStatus={signRecognizer.wsStatus}
+              handStatus={signRecognizer.handStatus}
+              detectedLabel={practiceSignDetected}
+            />
+          }
+          practiceSignDetected={practiceSignDetected}
           onPlayPracticeAvatar={() => setSetupAvatarRequestId((n) => n + 1)}
           onTestMic={async () => {
             if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) return false
@@ -288,8 +348,17 @@ export function App() {
               return false
             }
           }}
-          onBack={() => setScreen('start')}
+          onBack={() => {
+            signRecognizer.sendCommand('reset')
+            setPracticeSignDetected('')
+            setScreen('start')
+          }}
           onFinishSetup={(skipCamera) => {
+            signRecognizer.sendCommand('reset')
+            setPracticeSignDetected('')
+            lastWsSentenceRef.current = ''
+            setSignerSentence('')
+            setLatestDetectedSign('')
             if (skipCamera) setConsent((c) => ({ ...c, camera: false }))
             setScreen('conversation')
           }}
@@ -339,7 +408,7 @@ export function App() {
           speakerDraft={speakerDraft}
           signerSentence={signerSentence}
           signerTypedDraft={signerTypedDraft}
-          latestDetectedSign=""
+          latestDetectedSign={latestDetectedSign}
           uiState={uiState}
           stateDetail={stateDetail}
           avatarStage={
@@ -355,8 +424,29 @@ export function App() {
               onProgress={setAvatarProgress}
             />
           }
-          cameraStage={<FakeCameraStage active={turn === 'signer' && !isPaused} />}
-          onToggleTurn={() => setTurn((t) => (t === 'speaker' ? 'signer' : 'speaker'))}
+          cameraStage={
+            <CameraSignStage
+              active={turn === 'signer' && !isPaused}
+              consentCamera={consent.camera}
+              isPaused={isPaused}
+              videoRef={cameraVideoRef}
+              canvasRef={cameraCanvasRef}
+              cameraStatus={signRecognizer.cameraStatus}
+              wsStatus={signRecognizer.wsStatus}
+              handStatus={signRecognizer.handStatus}
+              detectedLabel={latestDetectedSign}
+            />
+          }
+          onToggleTurn={() =>
+            setTurn((t) => {
+              const next = t === 'speaker' ? 'signer' : 'speaker'
+              if (next === 'speaker') {
+                setUiState('ready')
+                setStateDetail(undefined)
+              }
+              return next
+            })
+          }
           onTogglePause={() => setIsPaused((p) => !p)}
           onOpenHistory={() => setScreen('history')}
           onOpenReview={() => setScreen('review')}
@@ -386,14 +476,27 @@ export function App() {
           onSignerSend={() => {
             const text = signerSentence.trim()
             if (!text) return
+            signRecognizer.sendCommand('send')
+            lastWsSentenceRef.current = ''
             appendHistory('signer', text, text, [])
             setSignerSentence('')
+            setLatestDetectedSign('')
+            setUiState('ready')
+            setStateDetail(undefined)
             setTurn('speaker')
           }}
-          onSignerDeleteLast={() =>
-            setSignerSentence((s) => s.split(' ').slice(0, -1).join(' '))
-          }
-          onSignerClear={() => setSignerSentence('')}
+          onSignerDeleteLast={() => {
+            signRecognizer.sendCommand('delete_last')
+            const updated = signerSentence.split(' ').slice(0, -1).join(' ')
+            lastWsSentenceRef.current = updated
+            setSignerSentence(updated)
+          }}
+          onSignerClear={() => {
+            signRecognizer.sendCommand('clear')
+            lastWsSentenceRef.current = ''
+            setSignerSentence('')
+            setLatestDetectedSign('')
+          }}
           onRetry={
             lastFailedText
               ? () => {
