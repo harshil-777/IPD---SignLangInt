@@ -28,7 +28,9 @@ def extract_hand_features(landmark_coords: np.ndarray, config: FeatureConfig = F
     wrist = landmark_coords[0]
     shifted = landmark_coords - wrist
     max_dist = np.max(np.linalg.norm(shifted, axis=1))
-    normalized = shifted / max_dist if max_dist > 0 else shifted
+    if max_dist == 0:
+        return [0.0] * config.features_per_hand
+    normalized = shifted / max_dist
     flattened = normalized.flatten().tolist()
 
     angles = [

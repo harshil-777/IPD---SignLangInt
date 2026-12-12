@@ -13,6 +13,7 @@ class SentenceBuilder:
     def __init__(self):
         self.words: list[str] = []
         self._last_added = ""
+        self._last_was_char = False
 
     def add(self, label: str) -> None:
         if not label or label == self._last_added:
@@ -23,7 +24,7 @@ class SentenceBuilder:
             is_letter
             and self.words
             and len(self.words[-1]) <= self._MAX_SPELLED_WORD_LEN
-            and len(self._last_added) == 1
+            and self._last_was_char
         )
         if can_extend:
             self.words[-1] += label
@@ -31,27 +32,32 @@ class SentenceBuilder:
             self.words.append(label)
 
         self._last_added = label
+        self._last_was_char = is_letter
 
     def delete_last(self) -> None:
         if not self.words:
             return
-        if len(self._last_added) == 1 and len(self.words[-1]) > 1:
+        if self._last_was_char and len(self.words[-1]) > 1:
             self.words[-1] = self.words[-1][:-1]
         else:
             self.words.pop()
+            self._last_was_char = False
         self._last_added = "DELETED_LOCK"
 
     def clear(self) -> None:
         self.words = []
         self._last_added = ""
+        self._last_was_char = False
 
     def set_words(self, words: list[str]) -> None:
         self.words = list(words)
         self._last_added = ""
+        self._last_was_char = False
 
     def reset_repeat_guard(self) -> None:
         """Allow the next recognized sign to be appended even if it
-        repeats the last one added (used after a hand-tracking gap).
+        repeats the last one added (used after a hand-tracking gap),
+        while preserving finger-spelling continuation.
         """
         self._last_added = ""
 
